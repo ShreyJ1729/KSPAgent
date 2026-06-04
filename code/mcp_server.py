@@ -388,5 +388,28 @@ def search_knowledge(query: str, k: int = 5) -> list[dict]:
     ]
 
 
+@mcp.tool()
+def run_flight_test(craft_name: str = "agent_craft", engine: str = "",
+                    run_seconds: int = 60) -> dict:
+    """Launch a KSP craft (written to the save SPH) via kRPC, fly a
+    full-throttle profile, and return telemetry: max_speed_m_s, max_alt_m,
+    crashed, reached_flight. Honors SIMULATE=1 for deterministic runs.
+    Example: run_flight_test("agent_craft", "whiplash")."""
+    from ksp_runtime import run_flight_test as _rft
+    return _rft(craft_name, engine=engine, run_seconds=run_seconds)
+
+
+@mcp.tool()
+def check_threshold(value: float, op: str, target: float) -> dict:
+    """Compare a measured value to a target. op is one of >=, >, <=, <, ==.
+    Returns {"pass": bool, "explain": str}. Use for grounded numeric verdicts.
+    Example: check_threshold(235.0, ">=", 300.0)."""
+    ops = {">=": value >= target, ">": value > target,
+           "<=": value <= target, "<": value < target,
+           "==": value == target}
+    ok = bool(ops.get(op, False))
+    return {"pass": ok, "explain": f"{value} {op} {target} -> {ok}"}
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")

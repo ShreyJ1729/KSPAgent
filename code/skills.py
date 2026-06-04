@@ -236,6 +236,32 @@ _TOOL_CATALOG = {
             "required": ["query"],
         },
     },
+    "run_flight_test": {
+        "name": "run_flight_test",
+        "description": "Launch a KSP craft via kRPC and return flight telemetry (max_speed_m_s, max_alt_m, crashed, reached_flight).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "craft_name": {"type": "string", "default": "agent_craft"},
+                "engine": {"type": "string"},
+                "run_seconds": {"type": "integer", "default": 60},
+            },
+            "required": [],
+        },
+    },
+    "check_threshold": {
+        "name": "check_threshold",
+        "description": "Compare a measured value to a target (op: >=,>,<=,<,==). Returns {pass, explain}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "value": {"type": "number"},
+                "op": {"type": "string"},
+                "target": {"type": "number"},
+            },
+            "required": ["value", "op", "target"],
+        },
+    },
 }
 
 
