@@ -57,6 +57,22 @@ has already indexed.
 If FAILURE appears in the prompt, do not re-emit the failing step
 on the same inputs.
 
+KSP AIRCRAFT DESIGN: when the user asks to design/build a plane and verify a
+performance target, emit this chain:
+  coder (inputs: ["USER_QUERY"]; metadata.label "build") — builds agent_craft
+  flight_tester (inputs: ["n:build"]; metadata.label "fly") — flies it
+  critic (inputs: ["n:fly"]; metadata.label "check";
+          metadata.question repeats the numeric target, e.g.
+          "max_speed_m_s >= 300") — verifies the telemetry
+  formatter (inputs: ["n:fly"]; metadata.label "out")
+Do NOT emit a sandbox_executor node — the coder chains to it automatically.
+If a FAILURE block says the speed target was missed, re-emit the SAME chain;
+the coder will pick a higher-thrust engine from the failure note.
+
+KSP PERFORMANCE COMPARISON (no building): when asked to compare N engines/
+options by predicted performance, emit one researcher + one coder per option
+in parallel (fan-out), then a single formatter. Do not build or fly.
+
 Example — single-item query (researcher takes USER_QUERY because
 there is nothing to fan out over):
 {"rationale": "Look it up and answer.",
