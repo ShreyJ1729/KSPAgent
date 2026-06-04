@@ -47,6 +47,16 @@ These shape the DAG and are non-negotiable facts of the environment:
    whole pipeline is reproducible for the grader. Live KSP is the demo showpiece;
    the sim is the safety net.
 
+### 2.4 Environment (confirmed 2026-06-04)
+
+- **KSP install:** `~/Library/Application Support/Steam/steamapps/common/Kerbal Space Program` (KSP **1.12.5**, Steam).
+- **kRPC:** **0.5.4** installed in `GameData/kRPC`. Matching client: `pip install krpc==0.5.4`. (Installed but not yet Python-driven — phase 1.)
+- **CKAN:** `~/.local/share/CKAN`.
+- **Template craft (chosen):** `Ships/SPH/Aeris 3A.craft` — simplest stock jet, **18 parts, single Wheesley (`JetEngine`)**. Complete flyable trainer: `Mark1Cockpit`, `JetEngine`, `MK1IntakeFuselage` (intake + LiquidFuel), `deltaWing`×2, `elevon2/3`, `R8winglet`×4, `SmallGearBay`×3, `radialEngineBody`, `telescopicLadder`.
+- **Engine part names** for the Part-2 comparison: Juno `miniJetEngine`, Wheesley `JetEngine`, Panther `turboFanEngine`, Whiplash `turboJet`.
+- **Recovery levers (Part 3):** swap to a higher-thrust engine, or enlarge/duplicate `deltaWing` for more lift.
+- **Launch target:** the agent writes generated crafts into a save's `Ships/SPH/` (candidate saves: `just messing around`, `Space Race`, `training`) for kRPC launch-by-name.
+
 ## 3. Architectural rules carried over (must not break)
 
 - **Skills are yaml entries + prompt files.** Adding `flight_tester` is a
@@ -178,3 +188,6 @@ and every byte-identical Session 7 module.
   MCP tool (own timeout), not sandboxed student code.
 - **Telemetry determinism for grading** — handled by the `SIMULATE` fallback; the
   live game is demo-only.
+- ~~Template `.craft`~~ — **resolved:** `Aeris 3A` (see §2.4).
+- **Which save** the agent writes crafts into — pick one in phase 1 (default
+  `just messing around`); kRPC must launch by craft name from that save's `Ships/SPH/`.
