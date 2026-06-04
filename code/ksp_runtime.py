@@ -13,6 +13,8 @@ import os
 import time
 from pathlib import Path
 
+from ksp_paths import SAVE_SPH_DIR, AGENT_CRAFT_NAME
+
 # Rough top level-flight speeds (m/s) for the Aeris-3A airframe per engine.
 # Calibrated so wheesley < 300 (forces a critic FAIL) and whiplash > 300.
 _SIM_TABLE = {
@@ -44,3 +46,61 @@ def wait_for_craft(craft_path: Path, *, timeout_s: int = 30, poll_s: float = 1.0
             return True
         time.sleep(poll_s)
     return False
+
+
+def _live_flight(craft_name: str, run_seconds: int, engine: str) -> dict:
+    """Launch the named craft, full throttle, take off, hold ~level, sample
+    top speed for run_seconds. Returns telemetry. Requires KSP at the Space
+    Center with the kRPC server started."""
+    import krpc
+    craft_path = SAVE_SPH_DIR / f"{craft_name}.craft"
+    if not wait_for_craft(craft_path):
+        return {"engine": engine, "crashed": True, "reached_flight": False,
+                "error": f"craft {craft_name}.craft never appeared", "mode": "live"}
+
+    conn = krpc.connect(name="flight_tester", address="127.0.0.1",
+                        rpc_port=50000, stream_port=50001)
+    try:
+        sc = conn.space_center
+        sc.launch_vessel_from_sph(craft_name)
+        time.sleep(3)  # let the scene + physics load
+        v = sc.active_vessel
+        ref = v.orbit.body.reference_frame
+        flight = v.flight(ref)
+        v.control.throttle = 1.0
+        v.control.sas = True
+        v.control.activate_next_stage()       # light the jet
+        max_speed = 0.0
+        max_alt = 0.0
+        crashed = False
+        deadline = time.time() + run_seconds
+        rotated = False
+        while time.time() < deadline:
+            try:
+                spd = flight.speed
+                alt = flight.mean_altitude
+            except Exception:
+                crashed = True
+                break
+            max_speed = max(max_speed, spd)
+            max_alt = max(max_alt, alt)
+            # crude takeoff: once rolling fast, pitch up gently, then hold level
+            if not rotated and spd > 60:
+                v.control.pitch = 0.3
+                rotated = True
+            if alt > 1500:
+                v.control.pitch = 0.0      # hold level to build speed
+            time.sleep(0.5)
+        return {"engine": engine, "max_speed_m_s": round(max_speed, 1),
+                "max_alt_m": round(max_alt, 1), "crashed": crashed,
+                "reached_flight": max_alt > 100, "mode": "live"}
+    finally:
+        conn.close()
+
+
+def run_flight_test(craft_name: str = AGENT_CRAFT_NAME, *, engine: str = "",
+                    run_seconds: int = 60) -> dict:
+    """Public entrypoint used by the MCP tool. Honors SIMULATE=1."""
+    if os.environ.get("SIMULATE") == "1":
+        return simulate_flight(engine)
+    return _live_flight(craft_name, run_seconds, engine)
