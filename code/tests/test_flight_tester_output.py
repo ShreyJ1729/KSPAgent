@@ -11,7 +11,6 @@ Test B (test_flight_tester_reports_simulated_telemetry):
 """
 from __future__ import annotations
 
-import os
 import socket
 
 import pytest
