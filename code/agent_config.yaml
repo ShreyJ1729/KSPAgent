@@ -89,3 +89,10 @@ browser:
   temperature: 0.3
   max_tokens: 1500
   description: STUB. Reserved for Session 9.
+
+flight_tester:
+  prompt: prompts/flight_tester.md
+  tools_allowed: [run_flight_test]
+  temperature: 0.0          # deterministic; it just calls the tool and reports
+  max_tokens: 600
+  description: Launches the built craft in KSP via kRPC and reports flight telemetry as JSON.
