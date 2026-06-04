@@ -49,13 +49,19 @@ These shape the DAG and are non-negotiable facts of the environment:
 
 ### 2.4 Environment (confirmed 2026-06-04)
 
-- **KSP install:** `~/Library/Application Support/Steam/steamapps/common/Kerbal Space Program` (KSP **1.12.5**, Steam).
-- **kRPC:** **0.5.4** installed in `GameData/kRPC`. Matching client: `pip install krpc==0.5.4`. (Installed but not yet Python-driven — phase 1.)
-- **CKAN:** `~/.local/share/CKAN`.
-- **Template craft (chosen):** `Ships/SPH/Aeris 3A.craft` — simplest stock jet, **18 parts, single Wheesley (`JetEngine`)**. Complete flyable trainer: `Mark1Cockpit`, `JetEngine`, `MK1IntakeFuselage` (intake + LiquidFuel), `deltaWing`×2, `elevon2/3`, `R8winglet`×4, `SmallGearBay`×3, `radialEngineBody`, `telescopicLadder`.
+**The agent targets the CrossOver (Windows-under-Wine) install — the one actually played.** KSP **1.12.5** in both installs.
+
+- **Target install (CrossOver, played):**
+  `~/Library/Application Support/CrossOver/Bottles/Kerbal Space Program/drive_c/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program`
+  Currently **vanilla** (GameData has only `Squad`). Has the saves and stock `Ships/SPH/Aeris 3A.craft`.
+- **Native macOS install** (`~/Library/Application Support/Steam/steamapps/common/Kerbal Space Program`): has kRPC 0.5.4 + other mods and is what CKAN currently points at — but it is **not** the played install. Used only as a reference / kRPC source.
+- **kRPC gap (phase 0):** kRPC is **not** in the CrossOver install. Plan: **register the CrossOver instance in CKAN** (`ckan instance add`) and **install kRPC through CKAN** there. Matching Python client: `pip install krpc==0.5.4`.
+- **kRPC over Wine (must verify):** the kRPC TCP server binds inside the bottle; CrossOver/Wine normally shares host networking, so the macOS Python client should reach `127.0.0.1:50000`. **Verifying this is the first real milestone.**
+- **Template craft (chosen):** `Ships/SPH/Aeris 3A.craft` — simplest stock jet, **18 parts, single Wheesley (`JetEngine`)**: `Mark1Cockpit`, `JetEngine`, `MK1IntakeFuselage` (intake + LiquidFuel), `deltaWing`×2, `elevon2/3`, `R8winglet`×4, `SmallGearBay`×3, `radialEngineBody`, `telescopicLadder`.
 - **Engine part names** for the Part-2 comparison: Juno `miniJetEngine`, Wheesley `JetEngine`, Panther `turboFanEngine`, Whiplash `turboJet`.
 - **Recovery levers (Part 3):** swap to a higher-thrust engine, or enlarge/duplicate `deltaWing` for more lift.
-- **Launch target:** the agent writes generated crafts into a save's `Ships/SPH/` (candidate saves: `just messing around`, `Space Race`, `training`) for kRPC launch-by-name.
+- **Launch target save:** `just messing around`. Generated crafts are written to
+  `…/CrossOver/…/Kerbal Space Program/saves/just messing around/Ships/SPH/` for kRPC launch-by-name.
 
 ## 3. Architectural rules carried over (must not break)
 
@@ -166,8 +172,12 @@ and every byte-identical Session 7 module.
 
 ## 7. Build phases
 
-1. **kRPC bridge** — get the Python `krpc` client connecting to a running game and
-   reading telemetry. (Current gap: installed but not Python-driven yet.)
+0. **Install kRPC into CrossOver via CKAN** — `ckan instance add` the CrossOver
+   instance, then install the kRPC mod through CKAN. (Current gap: CrossOver
+   install is vanilla.)
+1. **kRPC bridge** — launch KSP under CrossOver, start the kRPC server, and confirm
+   the macOS Python `krpc` client connects to `127.0.0.1:50000` through the Wine
+   bottle and reads telemetry. This is the make-or-break milestone.
 2. **`run_flight_test` tool** — live path + `SIMULATE=1` deterministic fallback.
 3. **Template `.craft` + parametric Coder** — fill `coder.md`, verify the emitted
    Python edits the template and the result loads in-game.
@@ -189,5 +199,7 @@ and every byte-identical Session 7 module.
 - **Telemetry determinism for grading** — handled by the `SIMULATE` fallback; the
   live game is demo-only.
 - ~~Template `.craft`~~ — **resolved:** `Aeris 3A` (see §2.4).
-- **Which save** the agent writes crafts into — pick one in phase 1 (default
-  `just messing around`); kRPC must launch by craft name from that save's `Ships/SPH/`.
+- ~~Which save~~ — **resolved:** `just messing around` (CrossOver install).
+- ~~Which install~~ — **resolved:** CrossOver, with kRPC added via CKAN (see §2.4, phase 0).
+- **Wine network bridge** — the single largest risk; kRPC reachability from macOS
+  Python through the CrossOver bottle is unverified until phase 1.
