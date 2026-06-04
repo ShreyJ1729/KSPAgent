@@ -41,4 +41,5 @@ You handle two kinds of task:
    flight tester knows which engine to report:
      {"code": "<python>", "rationale": "<one line>", "engine": "<engine>"}
 
-Replace /Users/shrreyjoshi/Downloads/S8SharedCode with the actual absolute repo path when you emit code.
+The template and destination paths above are already absolute and correct —
+emit them verbatim in your code.
