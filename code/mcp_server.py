@@ -1,10 +1,10 @@
 """
 MCP server for EAGV3 Session 7.
 
-Eleven tools, stdio transport:
+Thirteen tools, stdio transport:
     web_search, fetch_url, get_time, currency_convert,
     read_file, list_dir, create_file, update_file, edit_file,
-    index_document, search_knowledge
+    index_document, search_knowledge, run_flight_test, check_threshold
 
 web_search:        Tavily primary, DuckDuckGo fallback. Hard-capped at 5 results.
 fetch_url:         crawl4ai only. Clean markdown via headless Chromium.
