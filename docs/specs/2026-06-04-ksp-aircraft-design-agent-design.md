@@ -201,5 +201,13 @@ and every byte-identical Session 7 module.
 - ~~Template `.craft`~~ — **resolved:** `Aeris 3A` (see §2.4).
 - ~~Which save~~ — **resolved:** `just messing around` (CrossOver install).
 - ~~Which install~~ — **resolved:** CrossOver, with kRPC added via CKAN (see §2.4, phase 0).
-- **Wine network bridge** — the single largest risk; kRPC reachability from macOS
-  Python through the CrossOver bottle is unverified until phase 1.
+- ~~Wine network bridge~~ — **RESOLVED 2026-06-04 (phase 0–1 done).** kRPC installed
+  into CrossOver via CKAN; with a server bound to **`Any` (0.0.0.0)**, the macOS
+  Python `krpc==0.5.4` client reaches `127.0.0.1:50000` (wineserver holds the
+  listener). `ksp/verify_bridge.py` prints `BRIDGE VERIFIED`. protobuf 7.35 works
+  at runtime — no pin needed. **kRPC config note:** the server list starts empty;
+  a server must be added once in-game (Protobuf/TCP, Address `Any`, 50000/50001)
+  with auto-start + auto-accept ticked, which then persists in
+  `GameData/kRPC/PluginData/settings.cfg`.
+- **Launch-by-name** — still unverified; confirm `space_center.launch_vessel_*`
+  loads a craft from the `just messing around` save's `Ships/SPH/` (next milestone).

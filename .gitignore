@@ -21,3 +21,6 @@ gateway/usage.json
 .vscode/
 .idea/
 .DS_Store
+
+# KSP bridge venv (regenerated)
+ksp/.venv/
