@@ -209,5 +209,9 @@ and every byte-identical Session 7 module.
   a server must be added once in-game (Protobuf/TCP, Address `Any`, 50000/50001)
   with auto-start + auto-accept ticked, which then persists in
   `GameData/kRPC/PluginData/settings.cfg`.
-- **Launch-by-name** — still unverified; confirm `space_center.launch_vessel_*`
-  loads a craft from the `just messing around` save's `Ships/SPH/` (next milestone).
+- ~~Launch-by-name~~ — **RESOLVED 2026-06-04.** `space_center.launch_vessel_from_sph("Aeris 3A")`
+  spawned the craft (copied into `saves/just messing around/Ships/SPH/`) on the runway;
+  `ksp/launch_test.py` read live telemetry (situation `pre_launch`, mass 5555 kg,
+  altitude 70.5 m). The full write→launch→telemetry loop is proven. **Note:** vessel
+  `name` returns the localization token `#autoLOC_501174` for stock craft — resolve/override
+  display names in the formatter.
