@@ -1,6 +1,4 @@
 # code/tests/test_ksp_runtime.py
-import time
-import pathlib
 import ksp_runtime as rt
 
 

@@ -55,7 +55,8 @@ def _live_flight(craft_name: str, run_seconds: int, engine: str) -> dict:
     import krpc
     craft_path = SAVE_SPH_DIR / f"{craft_name}.craft"
     if not wait_for_craft(craft_path):
-        return {"engine": engine, "crashed": True, "reached_flight": False,
+        return {"engine": engine, "max_speed_m_s": 0.0, "max_alt_m": 0.0,
+                "crashed": True, "reached_flight": False,
                 "error": f"craft {craft_name}.craft never appeared", "mode": "live"}
 
     conn = krpc.connect(name="flight_tester", address="127.0.0.1",
