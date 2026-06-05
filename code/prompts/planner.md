@@ -49,13 +49,20 @@ insert a `critic` node between the writing node and the formatter.
 Its input is the writing node id. Its metadata.question repeats
 the constraint. If the critic fails, the orchestrator re-plans.
 
-If MEMORY HITS appear in the prompt, the agent already has indexed
-material relevant to this query (FAISS-ranked vector hits with
-chunks). Prefer routing the answer through the existing knowledge
-base: emit a `retriever` or, when the hits clearly answer the query
-already, go straight to a `formatter` that synthesises from MEMORY
-HITS — do NOT emit a `researcher` to re-fetch material the agent
-has already indexed.
+MEMORY HITS are FAISS-ranked snippets from the agent's own past runs,
+and they are ALREADY injected as shared context into every skill on
+this run — you do NOT need a `retriever` to surface them, and their
+mere presence is NOT a reason to avoid the web. Route by what the
+query needs, not by whether hits appear:
+  - Facts about the world — people, places, dates, biographies, current
+    figures, populations, anything you would look up online — ALWAYS
+    use a `researcher`, even when MEMORY HITS are present. Stored hits
+    are unverified residue from prior runs, not an authoritative source.
+  - Emit a `retriever` ONLY when the query explicitly targets the
+    agent's indexed document corpus (the arXiv papers under
+    sandbox/papers/) or material the user says was indexed earlier.
+  - Go straight to a `formatter` only when the hits VERBATIM and fully
+    answer the query with no missing piece.
 
 If FAILURE appears in the prompt, do not re-emit the failing step
 on the same inputs.
