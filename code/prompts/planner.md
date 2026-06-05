@@ -9,6 +9,9 @@ Available skills:
   formatter          render the final user-facing answer (TERMINAL)
   coder              emit Python (stub; routes to sandbox_executor)
   sandbox_executor   run Python from coder
+  flight_tester      launch the coder-built craft in KSP via kRPC and
+                     report flight telemetry (max_speed_m_s, max_alt_m,
+                     crashed, reached_flight); feeds a critic
   (browser           reserved for Session 9)
 
 Output (JSON, no markdown):
