@@ -12,6 +12,90 @@ result back through the graph. Full spec in [ASSIGNMENT.md](ASSIGNMENT.md).
 
 ---
 
+## Session 8 build — KSP Aircraft Design & Flight-Test Agent
+
+This build extends the scaffolding into a DAG agent that **designs a KSP
+aircraft, flies it in the live game via kRPC, and gates the result with a
+tool-grounded Critic that re-plans on failure.** The new "trust-and-verify"
+diamond is upgraded from arithmetic to a real flight: the Coder builds a
+craft, a new **`flight_tester`** skill flies it through a new
+**`run_flight_test`** MCP tool, and the Critic verifies the telemetry with a
+**`check_threshold`** tool.
+
+### What changed (reportability)
+
+The orchestration engine was **not** modified. New capability is expressed as
+config + prompts + a new tool/skill, exactly as the assignment requires:
+
+| Touched | What |
+|---|---|
+| `code/agent_config.yaml` | add `flight_tester` skill; give `critic` `tools_allowed: [check_threshold]`; fill `coder` description |
+| `code/prompts/` | real `coder.md` (compute **or** copy-craft); new `flight_tester.md`; KSP flows + skill in `planner.md`; tool-grounded `critic.md` |
+| `code/mcp_server.py` + `code/skills.py` | register `run_flight_test` + `check_threshold` MCP tools (+ catalog) |
+| `code/ksp_paths.py`, `code/ksp_runtime.py`, `code/ksp_templates/*.craft`, `code/tests/*` | new KSP runtime (simulate table, craft poll, live flight), 3 live-validated Aeris-3A engine variants, tests |
+| `gateway/agent_routing.yaml` | pin `flight_tester → github`, `critic → groq` (the documented `agent: provider` extension point — no gateway code change) |
+| **Unchanged (byte-identical)** | `flow.py`, `recovery.py`, `persistence.py`, `sandbox.py`, and every S7 carryover module. `tests/test_recovery.py` stays green (22). Full suite: **28 passed**. |
+
+### Results (verified end-to-end against this code)
+
+Sessions live in `code/state/sessions/<sid>/`; walk any with `replay.py <sid>`.
+
+**Part 1 — base queries**
+- `hello` (`s8-6b941d7f`): `planner → formatter`.
+- **A — Shannon** (web fetch): `planner → researcher → distiller → formatter` →
+  *born April 30 1916, died February 24 2001; bit/entropy, channel entropy,
+  Shannon–Hartley.* (Route correctly to a `researcher` requires a clean memory —
+  see "Operational notes".)
+- **I — populations** (`s8-ae0843d7`): `planner → 3× researcher (parallel) → formatter`
+  → London ~9M, Paris ~2M, Berlin ~3.9M; *Berlin & Paris closest.*
+- **J — graceful failure** (`s8-da1679f7`): `planner → coder → sandbox_executor → formatter`
+  → *"unable to read … [Errno 2] No such file or directory."*
+
+**Part 2 — parallel fan-out** (`s8-59266a06`)
+Query: *"Compare the Juno, Wheesley, and Panther engines … which to use."*
+`planner → 3× coder (concurrent) → formatter`. Node timings overlap:
+**wall-clock 12.1 s vs sum-of-durations 24.7 s → 2.05× (max, not sum).**
+
+**Part 3 — Critic pass / fail / recovery**
+- **Live pass** (`s8-c8887a2a`): `coder(wheesley) → flight_tester (74 s real KSP flight) → critic → formatter`.
+  Real telemetry **328.5 m/s @ 721.8 m**; critic `check_threshold(328.5, ">=", 300) → pass`.
+  The formatter quotes the **executed** number (the KSP chain wires `formatter ← flight_tester`).
+- **Fail → recover → pass** (`s8-c6803dc5`, deterministic SIMULATE): clean 2-round trace —
+  `coder(wheesley) → flight_tester 235 → critic FAIL (235<300) → ↪ recovery →
+  coder(whiplash) → flight_tester 360 → critic PASS (360≥300) → formatter`.
+
+**Part 4 — Coder computation** (`s8-7055e1a3`)
+`planner → coder → sandbox_executor → formatter`. The sandbox **really executed**
+(node `n:4`, `exit_code 0`): `Stall Speed: 94.33 m/s`, `Minimum Takeoff Run: 1112.24 m`
+for the 8000 kg / 12 m² airframe (high wing loading → high stall speed; physically
+correct). *Caveat: for a bare compute query the base engine runs `sandbox_executor`
+as a parallel verification leaf, so the **executed** numbers live in the sandbox node
+while the formatter renders its own reading — the executed result is authoritative.*
+
+**Part 5 — new skill + tool, live demo**
+New `flight_tester` skill + `run_flight_test` (live kRPC flight or `SIMULATE`
+fallback) + `check_threshold` (grounded numeric verdict). The live build→fly→verify
+loop above (`s8-c8887a2a`) is the demo; the Executor was not modified.
+
+### Operational notes
+
+- **kRPC**: KSP 1.12.5 under CrossOver; the kRPC server must be started in-game
+  (Space Center) on `127.0.0.1:50000`. `run_flight_test` polls for the craft
+  file (≤30 s) before launching, so the Coder's craft-copy and the flight test
+  race safely.
+- **Deterministic SIMULATE**: the MCP SDK scrubs the subprocess env, so `SIMULATE=1`
+  doesn't reach the live tool. Touch **`code/.ksp_simulate`** (its numeric contents
+  pace simulated flights, e.g. `printf 12 > code/.ksp_simulate`) to force the
+  deterministic fail→recover→pass without the game. Remove it for live flights.
+- **Free-tier rate limits**: instant simulated flights fire the whole DAG back-to-back;
+  on free-tier keys this can trip provider cooldowns during the recovery loop. Mitigated
+  by splitting `flight_tester`/`critic` across providers, pacing, and
+  `LLM_ORDER=groq,github,gemini` in `gateway/.env` (restrict the failover ladder to
+  providers that actually have keys). Live flights space requests out naturally and
+  don't hit this.
+
+---
+
 ## Layout
 
 ```
