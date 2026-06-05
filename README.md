@@ -50,6 +50,10 @@ Sessions live in `code/state/sessions/<sid>/`; walk any with `replay.py <sid>`.
   → London ~9M, Paris ~2M, Berlin ~3.9M; *Berlin & Paris closest.*
 - **J — graceful failure** (`s8-da1679f7`): `planner → coder → sandbox_executor → formatter`
   → *"unable to read … [Errno 2] No such file or directory."*
+- **K — resumable** (`s8-6d3bafc3`): `SIGKILL -9` mid-parallel-layer (3 researchers
+  `running`), then `flow.py --resume s8-6d3bafc3` continued from the persisted
+  `graph.json` — re-ran only the interrupted researchers + formatter (the
+  `planner` stayed `complete`, not re-run) → *Kinshasa largest (~18.5–21.8M).*
 
 **Part 2 — parallel fan-out** (`s8-59266a06`)
 Query: *"Compare the Juno, Wheesley, and Panther engines … which to use."*
