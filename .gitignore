@@ -25,3 +25,5 @@ gateway/usage.json
 # KSP bridge venv (regenerated)
 ksp/.venv/
 .ksp_simulate
+
+code/eagv3_s8.egg-info/
