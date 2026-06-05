@@ -9,11 +9,61 @@ The pure helpers (simulate_flight, wait_for_craft) carry no kRPC import so
 they unit-test without the client or the game."""
 from __future__ import annotations
 
+import json
 import os
 import time
 from pathlib import Path
 
 from ksp_paths import SAVE_SPH_DIR, AGENT_CRAFT_NAME
+
+# Single live telemetry stream the dashboard tails. One JSON object per line:
+# {"t": <flight seconds>, "speed": <m/s>, "alt": <m>, "engine": <str>,
+#  "mode": "live"|"simulate"}. KSP is a singleton (one flight at a time), so a
+# single rolling file is sufficient; it is truncated at the start of each
+# flight so each flight's graph starts clean. Telemetry is pure observability —
+# every write here is best-effort and must never abort a flight.
+TELEMETRY_LIVE = Path(__file__).resolve().parent / "state" / "telemetry" / "live.jsonl"
+
+
+def _reset_telemetry() -> None:
+    try:
+        TELEMETRY_LIVE.parent.mkdir(parents=True, exist_ok=True)
+        TELEMETRY_LIVE.write_text("")
+    except OSError:
+        pass
+
+
+def _emit_telemetry(t: float, speed: float, alt: float, engine: str, mode: str) -> None:
+    try:
+        row = json.dumps({"t": round(t, 2), "speed": round(speed, 1),
+                          "alt": round(alt, 1), "engine": engine, "mode": mode})
+        with open(TELEMETRY_LIVE, "a") as f:
+            f.write(row + "\n")
+    except OSError:
+        pass
+
+
+def _emit_simulated_curve(telemetry: dict, *, pacing_s: float) -> None:
+    """The pure `simulate_flight` returns only a peak; synthesize a believable
+    ramp up to it so the dashboard graph has a curve to draw without the live
+    game. Speed eases out (jets accelerate fast then plateau); altitude climbs
+    roughly linearly. When pacing is requested the samples are spread over that
+    window so the graph animates AND the per-round LLM calls stay spaced;
+    pacing_s == 0 emits the whole curve instantly (preserving prior timing)."""
+    vmax = float(telemetry.get("max_speed_m_s", 0.0))
+    amax = float(telemetry.get("max_alt_m", 0.0))
+    engine = telemetry.get("engine", "")
+    steps = 20
+    span_s = pacing_s if pacing_s > 0 else 10.0     # nominal x-axis seconds
+    sleep_per = (pacing_s / steps) if pacing_s > 0 else 0.0
+    for i in range(1, steps + 1):
+        frac = i / steps
+        speed = vmax * (1.0 - (1.0 - frac) ** 2)
+        alt = amax * frac
+        _emit_telemetry(frac * span_s, speed, alt, engine, "simulate")
+        if sleep_per:
+            time.sleep(sleep_per)
+
 
 # Rough top level-flight speeds (m/s) for the Aeris-3A airframe per engine.
 # Calibrated so wheesley < 300 (forces a critic FAIL) and whiplash > 300.
@@ -74,7 +124,8 @@ def _live_flight(craft_name: str, run_seconds: int, engine: str) -> dict:
         max_speed = 0.0
         max_alt = 0.0
         crashed = False
-        deadline = time.time() + run_seconds
+        start = time.time()
+        deadline = start + run_seconds
         rotated = False
         while time.time() < deadline:
             try:
@@ -85,6 +136,7 @@ def _live_flight(craft_name: str, run_seconds: int, engine: str) -> dict:
                 break
             max_speed = max(max_speed, spd)
             max_alt = max(max_alt, alt)
+            _emit_telemetry(time.time() - start, spd, alt, engine, "live")
             # crude takeoff: once rolling fast, pitch up gently, then hold level
             if not rotated and spd > 60:
                 v.control.pitch = 0.3
@@ -130,9 +182,12 @@ def run_flight_test(craft_name: str = AGENT_CRAFT_NAME, *, engine: str = "",
     `.ksp_simulate` sentinel file (the env var is scrubbed when the MCP SDK
     spawns the server subprocess, so the file is what makes SIMULATE actually
     reach the live tool call). A number in the sentinel paces simulated runs."""
+    _reset_telemetry()      # each flight's dashboard graph starts clean
     if _simulate_enabled():
-        pacing = _sim_pacing_s()
-        if pacing > 0:
-            time.sleep(pacing)
-        return simulate_flight(engine)
+        telemetry = simulate_flight(engine)
+        # Spread the synthesized curve over the pacing window: animates the
+        # dashboard graph AND serves as the per-round rate-limit pacing the
+        # sentinel body requested (pacing 0 -> instant, as before).
+        _emit_simulated_curve(telemetry, pacing_s=_sim_pacing_s())
+        return telemetry
     return _live_flight(craft_name, run_seconds, engine)

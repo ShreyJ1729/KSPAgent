@@ -157,17 +157,46 @@ cd gateway && uv run main.py
 # (or: ./run.sh)
 # It boots on http://localhost:8108; /v1/routers should answer.
 
-# 4. Run the agent (another terminal)
+# 4. Run the agent from the dashboard (another terminal)  ← primary entrypoint
 cd code
-uv run python flow.py "hello"
+uv run python -m dashboard.server      # or: ./dashboard/run.sh
+# open http://localhost:8200
 ```
 
 A successful first run prints two node lines (planner, formatter) and a
-greeting. Sessions land in `code/state/sessions/<sid>/`. Walk one with:
+greeting. Sessions land in `code/state/sessions/<sid>/`. Walk one with
+`uv run python replay.py <sid>`. The plain CLI still works too:
+`uv run python flow.py "hello"`.
 
-```bash
-uv run python replay.py <sid>
-```
+---
+
+## Run it from the dashboard
+
+`code/dashboard/` is a realtime **Mission-Control** web UI — the primary way to
+run the agent. Start the gateway (step 3), then
+`cd code && uv run python -m dashboard.server` and open
+**http://localhost:8200**. Type a prompt (or click an example chip) and watch a
+run unfold live:
+
+- **Agents · DAG** — every node, colored by status (pending ○ / running ⟳ /
+  complete ✓ / failed ✗), with elapsed time. Parallel siblings (e.g. three
+  researchers, or a recovery re-plan) light up together.
+- **kRPC Telemetry** — live speed and altitude graphs of the actual flight. For
+  a `Design a plane …` query you watch the curve climb past 300 m/s; on a
+  fail→recover the graph resets and the second (whiplash) flight overshoots it.
+- **Logs** — the streamed `flow.py` stdout.
+- **Chat** — example prompts for Parts 1–5 + the final answer.
+
+How it stays out of the engine's way (the reportability rule holds): the
+dashboard **spawns `flow.py` and only reads** the state the engine already
+persists — `state/sessions/<sid>/{graph.json,nodes/*.json}` for node status
+(via `persistence.SessionStore`) and the subprocess stdout for logs. The only
+new data path is the kRPC telemetry tap in `ksp_runtime.py`, which appends each
+flight sample to `state/telemetry/live.jsonl` for the graph to tail. The
+orchestration engine (`flow.py`, `recovery.py`, `sandbox.py`, `persistence.py`)
+is **byte-identical**. Transport is Server-Sent Events; charts are Chart.js via
+CDN (no build step). Set `SIMULATE` (touch `code/.ksp_simulate`) to drive the
+telemetry graph and the fail→recover→pass demo without the live game.
 
 ---
 
