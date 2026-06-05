@@ -24,3 +24,4 @@ gateway/usage.json
 
 # KSP bridge venv (regenerated)
 ksp/.venv/
+.ksp_simulate

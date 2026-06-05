@@ -99,9 +99,40 @@ def _live_flight(craft_name: str, run_seconds: int, engine: str) -> dict:
         conn.close()
 
 
+# The MCP SDK spawns mcp_server.py with a sanitized env that DROPS SIMULATE,
+# so an env var set on the parent flow.py never reaches the live tool call
+# inside the subprocess. A sentinel file beside this module survives that
+# boundary: `touch code/.ksp_simulate` to force deterministic telemetry
+# without the live game (used for the fail->recover->pass demo).
+_SIMULATE_SENTINEL = Path(__file__).resolve().parent / ".ksp_simulate"
+
+
+def _simulate_enabled() -> bool:
+    return os.environ.get("SIMULATE") == "1" or _SIMULATE_SENTINEL.exists()
+
+
+def _sim_pacing_s() -> float:
+    """Optional throttle (seconds) read from the sentinel file's CONTENTS.
+    Instant simulated flights fire the whole DAG back-to-back, which trips
+    free-tier provider rate limits during a recovery loop; pacing each
+    simulated flight spaces the per-round LLM calls out. Env can't carry it
+    (the MCP SDK scrubs the subprocess env), so the file body does. Empty or
+    unparseable -> no pacing."""
+    try:
+        return float((_SIMULATE_SENTINEL.read_text().strip() or "0"))
+    except (OSError, ValueError):
+        return 0.0
+
+
 def run_flight_test(craft_name: str = AGENT_CRAFT_NAME, *, engine: str = "",
                     run_seconds: int = 60) -> dict:
-    """Public entrypoint used by the MCP tool. Honors SIMULATE=1."""
-    if os.environ.get("SIMULATE") == "1":
+    """Public entrypoint used by the MCP tool. Honors SIMULATE=1 (env) or a
+    `.ksp_simulate` sentinel file (the env var is scrubbed when the MCP SDK
+    spawns the server subprocess, so the file is what makes SIMULATE actually
+    reach the live tool call). A number in the sentinel paces simulated runs."""
+    if _simulate_enabled():
+        pacing = _sim_pacing_s()
+        if pacing > 0:
+            time.sleep(pacing)
         return simulate_flight(engine)
     return _live_flight(craft_name, run_seconds, engine)

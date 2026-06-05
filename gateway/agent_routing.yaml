@@ -18,7 +18,7 @@ researcher: gemini
 distiller: gemini
 summariser: gemini
 critic: groq
-flight_tester: groq
+flight_tester: github
 formatter: gemini
 retriever: github
 sandbox_executor: github
